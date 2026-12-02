@@ -1,0 +1,41 @@
+/* Tailor Google onboarding profile form */
+.tailor-onboarding-card {
+  width: min(100%, 48rem);
+  margin-inline: auto;
+  padding: clamp(1.25rem, 5vw, 2.5rem);
+  border: 1px solid var(--color-sand);
+  border-top: 3px solid var(--color-terracotta);
+  border-radius: var(--radius);
+  background: #fff;
+}
+
+.tailor-onboarding-card h1 {
+  margin: 0 0 var(--space-3);
+  font-family: var(--font-serif);
+  font-size: clamp(1.8rem, 5vw, 2.8rem);
+}
+
+.tailor-onboarding-card > p:not(.login-separator):not(.login-register) {
+  margin-bottom: var(--space-5);
+  color: var(--color-muted);
+  line-height: 1.65;
+}
+
+.tailor-onboarding-card textarea {
+  width: 100%;
+  border-color: var(--color-line-strong);
+  border-radius: var(--radius);
+}
+
+.google-auth-registration {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.google-auth-registration .google-auth-divider {
+  grid-column: 1 / -1;
+}
+
+.google-auth-tailor-choice {
+  border-color: var(--color-terracotta);
+}
