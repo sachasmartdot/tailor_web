@@ -84,7 +84,7 @@
                     $snapshot = $firebaseDb->collection('users')->document((string) $user['uid'])->snapshot();
                     $profile = $snapshot->exists() ? $snapshot->data() : [];
                     $complete = (bool) ($profile['profile_complete'] ?? true);
-                } catch (\\Throwable $e) {
+                } catch (\Throwable $e) {
                     $complete = true; // do not lock out legacy users during a temporary Firebase outage
                 }
                 $_SESSION['user']['profile_complete'] = $complete;
