@@ -39,3 +39,57 @@
 .google-auth-tailor-choice {
   border-color: var(--color-terracotta);
 }
+
+.tailor-avatar-upload {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  margin: 0 0 var(--space-5);
+}
+
+.tailor-avatar-preview {
+  flex: 0 0 6rem;
+  width: 6rem;
+  height: 6rem;
+  border: 1px solid var(--color-line-strong);
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--color-warm);
+}
+
+.tailor-avatar-controls {
+  flex: 1;
+  min-width: 0;
+}
+
+.tailor-avatar-controls label {
+  display: block;
+  margin-bottom: var(--space-2);
+  color: var(--color-charcoal);
+  font-size: .9rem;
+  font-weight: 600;
+}
+
+.tailor-avatar-controls label span,
+.tailor-avatar-controls small {
+  color: var(--color-muted);
+  font-weight: 400;
+}
+
+.tailor-avatar-controls input[type="file"] {
+  max-width: 100%;
+  border-color: var(--color-line-strong);
+}
+
+.tailor-avatar-controls small {
+  display: block;
+  margin-top: .35rem;
+  font-size: .8rem;
+}
+
+@media (max-width: 480px) {
+  .tailor-avatar-upload {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
