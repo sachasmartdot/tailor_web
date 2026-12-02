@@ -12,7 +12,7 @@ final class ReceiptPdf
     {
         $pdf = new self();
         $items = array_values($invoice['items'] ?? []);
-        $pages = array_chunk($items, 14);
+        $pages = array_chunk($items, 10);
         if (!$pages) $pages = [[]];
         $streams = [];
         foreach ($pages as $index => $pageItems) {
