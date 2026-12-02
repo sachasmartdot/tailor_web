@@ -1,6 +1,6 @@
 /* Panier persistant : panneau latéral sur grand écran, panneau bas sur mobile.
    La largeur réservée au contenu est strictement identique à celle du panneau. */
-:root { --cart-drawer-width: min(22rem, 36vw); }
+:root { --cart-drawer-width: clamp(17rem, 36vw, 22rem); }
 
 .cart-drawer {
   display: none;
