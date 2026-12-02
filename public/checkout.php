@@ -41,6 +41,28 @@ if (!csrfValid()) {
     );
 }
 
+// Prevent a second charge if the customer submits again while a previous attempt is unresolved.
+$existingReference = (string) ($_SESSION['paiement']['reference'] ?? '');
+if ($existingReference !== '') {
+    $existingPayment = PaymentRepository::find($existingReference);
+    $existingStatus = strtoupper((string) ($existingPayment['status'] ?? ''));
+    if ($existingPayment !== null && !in_array($existingStatus, ['FAILED', 'CANCELLED', 'EXPIRED'], true)) {
+        if ($isAjax) {
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode([
+                'ok' => true,
+                'transaction_id' => $existingReference,
+                'status_url' => 'checkout_status.php?transaction_id=' . rawurlencode($existingReference),
+                'reused_attempt' => true,
+            ], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        header('Location: callback.php?transaction_id=' . rawurlencode($existingReference));
+        exit;
+    }
+    unset($_SESSION['paiement']);
+}
+
 $telephone = preg_replace(
     '/^237/',
     '',
