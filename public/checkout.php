@@ -9,14 +9,31 @@ use App\Support\CartService;
 
 require_once __DIR__ . '/../includes/aangaraa.php';
 
-if (
-    !isset($_SESSION['user'])
-    || CartService::count() === 0
-    || $_SERVER['REQUEST_METHOD'] !== 'POST'
-) {
+$isAjax = strtolower((string) ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) === 'xmlhttprequest';
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' || CartService::count() === 0) {
+    if ($isAjax) {
+        header('Content-Type: application/json; charset=utf-8');
+        http_response_code(400);
+        echo json_encode(['ok' => false, 'message' => 'Votre panier est vide ou la requête est invalide.']);
+        exit;
+    }
     header('Location: cart.php');
     exit;
 }
+
+if (!isset($_SESSION['user'])) {
+    if ($isAjax) {
+        header('Content-Type: application/json; charset=utf-8');
+        http_response_code(401);
+        echo json_encode(['ok' => false, 'message' => 'Connectez-vous avant de confirmer votre commande.']);
+        exit;
+    }
+    header('Location: cart.php');
+    exit;
+}
+
+try {
 
 if (!csrfValid()) {
     throw new RuntimeException(
@@ -313,9 +330,28 @@ $_SESSION['paiement'] = [
     'montant' => $total,
 ];
 
+if ($isAjax) {
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode([
+        'ok' => true,
+        'transaction_id' => $transactionId,
+        'status_url' => 'checkout_status.php?transaction_id=' . rawurlencode($transactionId),
+    ], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
 header(
     'Location: callback.php?transaction_id='
     . rawurlencode($transactionId)
 );
 
 exit;
+} catch (\\Throwable $e) {
+    if ($isAjax) {
+        header('Content-Type: application/json; charset=utf-8');
+        http_response_code(422);
+        echo json_encode(['ok' => false, 'message' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    throw $e;
+}
