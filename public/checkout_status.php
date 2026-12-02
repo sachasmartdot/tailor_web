@@ -84,8 +84,10 @@ if ($status === 'SUCCESSFUL') {
         'total' => (int) ($payment['amount'] ?? 0),
         'count' => $articleCount,
         'message' => 'Paiement confirmé. Votre commande est enregistrée.',
-        'confirmation_url' => 'order_confirmation.php?total=' . rawurlencode((string) ($payment['amount'] ?? 0))
-            . '&count=' . $articleCount,
+        'receipt_urls' => array_map(
+            static fn ($orderId) => 'receipt.php?id=' . rawurlencode((string) $orderId),
+            $orderIds
+        ),
     ]);
 }
 
