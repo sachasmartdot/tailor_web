@@ -238,17 +238,28 @@
             updateView({ items: [], count: 0, total: 0 });
             renderCheckoutSummary();
 
-            // The existing confirmation page consumes the session's order IDs and downloads each PDF.
-            if (data.confirmation_url) {
-                var frame = document.createElement('iframe');
-                frame.title = 'Order receipt downloads';
-                frame.style.position = 'absolute';
-                frame.style.width = '1px';
-                frame.style.height = '1px';
-                frame.style.opacity = '0';
-                frame.style.pointerEvents = 'none';
-                frame.src = data.confirmation_url;
-                document.body.appendChild(frame);
+            // Download each already-authorized receipt directly, without navigating away.
+            var receiptLinks = document.getElementById('checkoutReceiptLinks');
+            if (receiptLinks) {
+                receiptLinks.replaceChildren();
+                (data.receipt_urls || []).forEach(function (url, index) {
+                    var link = document.createElement('a');
+                    link.href = url;
+                    link.textContent = 'Download receipt ' + (index + 1);
+                    link.className = 'd-block mt-2';
+                    receiptLinks.appendChild(link);
+                    window.setTimeout(function () {
+                        var frame = document.createElement('iframe');
+                        frame.title = 'Order receipt ' + (index + 1);
+                        frame.style.position = 'absolute';
+                        frame.style.width = '1px';
+                        frame.style.height = '1px';
+                        frame.style.opacity = '0';
+                        frame.style.pointerEvents = 'none';
+                        frame.src = url;
+                        document.body.appendChild(frame);
+                    }, index * 1200);
+                });
             }
             return;
         }
