@@ -166,6 +166,208 @@
         });
     }
 
+
+    // In-page checkout: reuse the existing checkout.php + Aangaraa flow.
+    var checkoutLink = document.getElementById('openCheckout');
+    var checkoutModalNode = document.getElementById('checkoutModal');
+    var checkoutForm = document.getElementById('checkoutForm');
+    var checkoutStatusNode = document.getElementById('checkoutStatus');
+    var checkoutCheckButton = document.getElementById('checkoutCheckAgain');
+    var checkoutSummaryItems = document.getElementById('checkoutSummaryItems');
+    var checkoutSummaryTotal = document.getElementById('checkoutSummaryTotal');
+    var checkoutOrdersLink = document.getElementById('checkoutOrdersLink');
+    var checkoutModal = checkoutModalNode && window.bootstrap
+        ? bootstrap.Modal.getOrCreateInstance(checkoutModalNode)
+        : null;
+    var activeStatusUrl = '';
+    var pollTimer = null;
+    var pollAttempts = 0;
+    var paymentCompleted = false;
+
+    function renderCheckoutSummary() {
+        if (!checkoutSummaryItems || !checkoutSummaryTotal) return;
+        checkoutSummaryItems.replaceChildren();
+        if (!items.length) {
+            var emptySummary = document.createElement('p');
+            emptySummary.textContent = 'Your cart is empty.';
+            checkoutSummaryItems.appendChild(emptySummary);
+        }
+        items.forEach(function (item) {
+            var line = document.createElement('div');
+            line.className = 'checkout-summary-line';
+            var name = document.createElement('span');
+            name.textContent = (item.title || 'Garment') + ' × ' + String(item.quantity || 1);
+            var amount = document.createElement('strong');
+            amount.textContent = money(item.prix);
+            line.appendChild(name);
+            line.appendChild(amount);
+            checkoutSummaryItems.appendChild(line);
+        });
+        checkoutSummaryTotal.textContent = money(items.reduce(function (sum, item) {
+            return sum + Number(item.prix || 0);
+        }, 0));
+    }
+
+    function setCheckoutMessage(message, kind) {
+        if (!checkoutStatusNode) return;
+        checkoutStatusNode.textContent = message;
+        checkoutStatusNode.className = 'checkout-modal__status' + (kind ? ' is-' + kind : '');
+        checkoutStatusNode.hidden = !message;
+    }
+
+    function stopPolling() {
+        if (pollTimer) window.clearTimeout(pollTimer);
+        pollTimer = null;
+    }
+
+    function setCheckoutBusy(busy) {
+        if (!checkoutForm) return;
+        Array.prototype.forEach.call(checkoutForm.querySelectorAll('input, button'), function (field) {
+            field.disabled = busy;
+        });
+    }
+
+    function processPaymentStatus(data) {
+        if (data.status === 'SUCCESSFUL') {
+            if (paymentCompleted) return;
+            paymentCompleted = true;
+            stopPolling();
+            setCheckoutBusy(true);
+            setCheckoutMessage('Payment confirmed. Your order is recorded. Your PDF receipt(s) are being prepared.', 'success');
+            if (checkoutOrdersLink) checkoutOrdersLink.hidden = false;
+            updateView({ items: [], count: 0, total: 0 });
+            renderCheckoutSummary();
+
+            // The existing confirmation page consumes the session's order IDs and downloads each PDF.
+            if (data.confirmation_url) {
+                var frame = document.createElement('iframe');
+                frame.title = 'Order receipt downloads';
+                frame.style.position = 'absolute';
+                frame.style.width = '1px';
+                frame.style.height = '1px';
+                frame.style.opacity = '0';
+                frame.style.pointerEvents = 'none';
+                frame.src = data.confirmation_url;
+                document.body.appendChild(frame);
+            }
+            return;
+        }
+
+        if (data.terminal) {
+            stopPolling();
+            setCheckoutBusy(false);
+            if (checkoutCheckButton) checkoutCheckButton.hidden = true;
+            setCheckoutMessage(data.message || ('Payment status: ' + data.status + '. Your cart is kept. You can try again if the payment was not completed.'), 'error');
+            return;
+        }
+
+        setCheckoutMessage(data.message || 'Waiting for confirmation. Please approve the payment request on your phone. Do not submit another payment.', 'pending');
+    }
+
+    function checkPaymentStatus(manual) {
+        if (!activeStatusUrl || paymentCompleted) return;
+        stopPolling();
+        if (manual) pollAttempts = 0;
+
+        fetch(activeStatusUrl, {
+            method: 'GET',
+            credentials: 'same-origin',
+            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+        }).then(function (response) {
+            return response.json().then(function (body) {
+                if (!response.ok || !body.ok) throw new Error(body.message || 'Unable to check payment status.');
+                return body;
+            });
+        }).then(function (data) {
+            processPaymentStatus(data);
+            if (data.status === 'SUCCESSFUL' || data.terminal) return;
+            pollAttempts += 1;
+            if (pollAttempts < 60) {
+                pollTimer = window.setTimeout(function () { checkPaymentStatus(false); }, 5000);
+            } else {
+                setCheckoutMessage('The payment is still awaiting confirmation. Do not pay again. You can check the status again below.', 'pending');
+                if (checkoutCheckButton) checkoutCheckButton.hidden = false;
+            }
+        }).catch(function (error) {
+            setCheckoutMessage((error.message || 'Status check failed.') + ' We will retry automatically. Do not submit another payment.', 'error');
+            pollAttempts += 1;
+            if (pollAttempts < 60) {
+                pollTimer = window.setTimeout(function () { checkPaymentStatus(false); }, 7000);
+            } else if (checkoutCheckButton) {
+                checkoutCheckButton.hidden = false;
+            }
+        });
+    }
+
+    if (checkoutLink && checkoutModal) {
+        checkoutLink.addEventListener('click', function (event) {
+            if (!window.tailorIsAuthenticated) return; // keep the existing cart page as the sign-in fallback
+            event.preventDefault();
+            if (!items.length) {
+                setCheckoutMessage('Your cart is empty.', 'error');
+            } else {
+                setCheckoutMessage('', '');
+                if (checkoutForm) {
+                    checkoutForm.reset();
+                    setCheckoutBusy(false);
+                }
+                if (checkoutOrdersLink) checkoutOrdersLink.hidden = true;
+                paymentCompleted = false;
+                renderCheckoutSummary();
+                checkoutModal.show();
+            }
+        });
+    }
+
+    if (checkoutForm) {
+        checkoutForm.addEventListener('submit', function (event) {
+            event.preventDefault();
+            if (paymentCompleted || !items.length) return;
+            var submitter = event.submitter;
+            var operator = submitter ? submitter.value : '';
+            if (!operator) {
+                setCheckoutMessage('Choose MTN Mobile Money or Orange Money.', 'error');
+                return;
+            }
+            var payload = new FormData(checkoutForm);
+            payload.append('operateur', operator);
+            setCheckoutBusy(true);
+            if (checkoutCheckButton) checkoutCheckButton.hidden = true;
+            setCheckoutMessage('Preparing your order and contacting the payment service…', 'pending');
+
+            fetch('checkout.php', {
+                method: 'POST',
+                body: payload,
+                credentials: 'same-origin',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+            }).then(function (response) {
+                return response.json().then(function (body) {
+                    if (!response.ok || !body.ok) {
+                        var error = new Error(body.message || 'Could not start the payment.');
+                        error.status = response.status;
+                        throw error;
+                    }
+                    return body;
+                });
+            }).then(function (data) {
+                activeStatusUrl = data.status_url;
+                pollAttempts = 0;
+                setCheckoutMessage('Payment request sent. Approve it on your phone; this window will update automatically.', 'pending');
+                checkPaymentStatus(false);
+            }).catch(function (error) {
+                setCheckoutBusy(false);
+                setCheckoutMessage(error.message || 'Could not start the payment. Your cart has been kept.', 'error');
+            });
+        });
+    }
+
+    if (checkoutCheckButton) {
+        checkoutCheckButton.addEventListener('click', function () {
+            checkoutCheckButton.hidden = true;
+            checkPaymentStatus(true);
+        });
+    }
+
     updateView({
         items: items,
         count: items.reduce(function (sum, item) { return sum + Number(item.quantity || 1); }, 0),
