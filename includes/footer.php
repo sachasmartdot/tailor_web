@@ -50,7 +50,7 @@
         </form>
         <div id="checkoutStatus" class="checkout-modal__status" role="status" aria-live="polite" hidden></div>
         <button type="button" id="checkoutCheckAgain" class="btn btn-outline-secondary btn-sm mt-3" hidden>Check payment status again</button>
-        <div id="checkoutReceiptFrame" hidden></div>
+        <div id="checkoutReceiptLinks" class="checkout-modal__receipts" aria-live="polite"></div>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Continue shopping</button>
