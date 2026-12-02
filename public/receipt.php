@@ -1,43 +1,50 @@
 <?php
 declare(strict_types=1);
 
-// Facture d'une commande, en PDF. Réservée au client qui a passé la commande (commande payée seulement).
+// Facture PDF d'une commande payée, accessible uniquement à son client.
 
 require_once __DIR__ . '/../includes/bootstrap.php';
 
 use App\Data\OrderRepository;
 use App\Support\ReceiptPdf;
 
-//$user = requireRole('client');
-$user = requireLogin(); // il fallait s'assurer que le tailleur puisse faire ce que fait le client avant d'etre soi-meme tailleur.
+$user = requireLogin();
 
-$order = OrderRepository::findById((string) ($_GET['id'] ?? ''));
-if ($order === null || !OrderRepository::estPayee($order) || ($order['client_uid'] ?? '') !== $user['uid']) {
+$orderId = trim((string) ($_GET['id'] ?? ''));
+$order = $orderId !== '' ? OrderRepository::findById($orderId) : null;
+
+if (
+    $order === null
+    || !OrderRepository::estPayee($order)
+    || ($order['client_uid'] ?? '') !== ($user['uid'] ?? '')
+) {
     header('Location: client_orders.php');
     exit;
-} // verifie que le client_uid de la commande est celui de la personne connectee: le tailleur ne telecharge donc que ses propres factures d'achat, pas de ses clients
-
-$fiche = $firebaseDb->collection('users')->document((string) ($order['tailor_uid'] ?? ''))->snapshot();
-$tailleur = $fiche->exists() ? ($fiche->data()['pseudo'] ?? 'Tailleur') : 'Tailleur';
-
-$lignes = [
-    'Facture de commande',
-    'Numéro de commande : ' . $order['id'],
-    'Date : ' . OrderRepository::date($order),
-    'Référence du paiement : ' . ($order['paiement_ref'] ?? ''),
-    'Client : ' . ($order['client_pseudo'] ?? ''),
-    'Tailleur : ' . $tailleur,
-    '',
-    'Articles :',
-];
-foreach (($order['items'] ?? []) as $item) {
-    $lignes[] = '   ' . ($item['title'] ?? '') . ' : ' . formatPrice((float) ($item['prix'] ?? 0));
 }
-$lignes[] = '';
-$lignes[] = 'Total payé : ' . formatPrice((float) ($order['total'] ?? 0));
-$lignes[] = 'Avancement : ' . etatCommande($order['statut'] ?? '')[0];
-$lignes[] = 'Réception confirmée par le client : ' . (!empty($order['recu']) ? 'oui' : 'non');
+
+$tailorSnapshot = $firebaseDb
+    ->collection('users')
+    ->document((string) ($order['tailor_uid'] ?? ''))
+    ->snapshot();
+
+$tailor = $tailorSnapshot->exists()
+    ? (string) ($tailorSnapshot->data()['pseudo'] ?? 'Tailleur')
+    : 'Tailleur';
+
+$invoice = [
+    'number' => (string) ($order['id'] ?? $orderId),
+    'date' => OrderRepository::date($order),
+    'payment_reference' => (string) ($order['paiement_ref'] ?? ''),
+    'client' => (string) ($order['client_pseudo'] ?? $user['pseudo'] ?? 'Client'),
+    'tailor' => $tailor,
+    'items' => is_array($order['items'] ?? null) ? $order['items'] : [],
+    'total' => (float) ($order['total'] ?? 0),
+];
+
+$pdf = ReceiptPdf::build($invoice);
 
 header('Content-Type: application/pdf');
-header('Content-Disposition: attachment; filename="facture-' . $order['id'] . '.pdf"');
-echo ReceiptPdf::build($lignes);
+header('Content-Disposition: attachment; filename="facture-' . preg_replace('/[^a-zA-Z0-9_-]/', '', $invoice['number']) . '.pdf"');
+header('Content-Length: ' . strlen($pdf));
+header('Cache-Control: private, no-store, max-age=0');
+echo $pdf;
