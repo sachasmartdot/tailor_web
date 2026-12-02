@@ -21,26 +21,18 @@
         return params.get('redirect') || (window.location.pathname + window.location.search);
     }
 
-    function addRegistrationOption() {
-        var form = document.querySelector('#signinModal form button[name="signin"]');
-        if (!form) return;
-
-        var formElement = form.closest('form');
-        if (!formElement || formElement.querySelector('[data-google-auth]')) return;
+    function addRegistrationChoices() {
+        var submitButton = document.querySelector('#signinModal form button[name="signin"]');
+        var form = submitButton && submitButton.closest('form');
+        if (!form || form.querySelector('[data-role-flow="registration"]')) return;
 
         var area = document.createElement('div');
         area.className = 'google-auth-area google-auth-registration';
-        area.innerHTML = '<div class="google-auth-divider"><span>ou</span></div>' +
-            '<button type="button" class="google-auth-button" data-google-auth>' +
-            '<span class="google-mark" aria-hidden="true">G</span> Continuer avec Google</button>' +
+        area.innerHTML = '<div class="google-auth-divider"><span>Ou créez votre compte avec Google</span></div>' +
+            '<button type="button" class="google-auth-button" data-google-auth data-role-flow="registration" data-role="client"><span class="google-mark" aria-hidden="true">G</span> Continuer comme client</button>' +
+            '<button type="button" class="google-auth-button google-auth-tailor-choice" data-google-auth data-role-flow="registration" data-role="tailleur"><span class="google-mark" aria-hidden="true">G</span> Continuer comme tailleur</button>' +
             '<p class="google-auth-message" role="status" aria-live="polite"></p>';
-        formElement.insertBefore(area, form);
-    }
-
-    function currentRole(button) {
-        var form = button.closest('form');
-        var checkbox = form && form.querySelector('input[name="type"]');
-        return checkbox && checkbox.checked ? 'tailleur' : (button.dataset.role || 'client');
+        form.insertBefore(area, submitButton);
     }
 
     function startGoogleSignIn(button) {
@@ -64,11 +56,11 @@
                 form.method = 'POST';
                 form.action = 'google_auth.php';
                 form.hidden = true;
-
                 [
                     ['id_token', idToken],
                     ['csrf', csrf ? csrf.content : ''],
-                    ['role', currentRole(button)],
+                    ['role', button.dataset.role || 'client'],
+                    ['role_flow', button.dataset.roleFlow || 'login'],
                     ['redirect', button.dataset.return || registrationReturnUrl()]
                 ].forEach(function (pair) {
                     var input = document.createElement('input');
@@ -77,7 +69,6 @@
                     input.value = pair[1];
                     form.appendChild(input);
                 });
-
                 document.body.appendChild(form);
                 form.submit();
             })
@@ -92,15 +83,12 @@
     }
 
     function initialize() {
-        addRegistrationOption();
+        addRegistrationChoices();
         document.querySelectorAll('[data-google-auth]').forEach(function (button) {
             button.addEventListener('click', function () { startGoogleSignIn(button); });
         });
     }
 
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', initialize);
-    } else {
-        initialize();
-    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initialize);
+    else initialize();
 }());

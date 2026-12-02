@@ -1,70 +1,41 @@
-/* Optional Firebase Google sign-in, while retaining the existing password form. */
-.google-auth-area {
-  margin-top: var(--space-3);
-}
-
-.google-auth-divider {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  margin: var(--space-4) 0;
-  color: var(--color-muted);
-  font-size: .8rem;
-}
-
-.google-auth-divider::before,
-.google-auth-divider::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  background: var(--color-sand);
-}
-
-.google-auth-button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: .75rem;
-  width: 100%;
-  min-height: 3rem;
-  padding: .6rem 1rem;
-  border: 1px solid #747775;
-  border-radius: 4px;
+/* Tailor Google onboarding profile form */
+.tailor-onboarding-card {
+  width: min(100%, 48rem);
+  margin-inline: auto;
+  padding: clamp(1.25rem, 5vw, 2.5rem);
+  border: 1px solid var(--color-sand);
+  border-top: 3px solid var(--color-terracotta);
+  border-radius: var(--radius);
   background: #fff;
-  color: #1f1f1f;
-  font: 500 1rem/1.2 Arial, sans-serif;
-  cursor: pointer;
-  transition: background-color .15s ease, box-shadow .15s ease;
 }
 
-.google-auth-button:hover:not(:disabled) {
-  background: #f7f8f8;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, .18);
+.tailor-onboarding-card h1 {
+  margin: 0 0 var(--space-3);
+  font-family: var(--font-serif);
+  font-size: clamp(1.8rem, 5vw, 2.8rem);
 }
 
-.google-auth-button:focus-visible {
-  outline: 3px solid rgba(66, 133, 244, .35);
-  outline-offset: 2px;
-}
-
-.google-auth-button:disabled {
-  cursor: wait;
-  opacity: .7;
-}
-
-.google-mark {
-  color: #4285f4;
-  font: 700 1.2rem Arial, sans-serif;
-}
-
-.google-auth-message {
-  min-height: 1.25rem;
-  margin: .5rem 0 0;
+.tailor-onboarding-card > p:not(.login-separator):not(.login-register) {
+  margin-bottom: var(--space-5);
   color: var(--color-muted);
-  font-size: .85rem;
-  text-align: center;
+  line-height: 1.65;
+}
+
+.tailor-onboarding-card textarea {
+  width: 100%;
+  border-color: var(--color-line-strong);
+  border-radius: var(--radius);
 }
 
 .google-auth-registration {
-  margin: var(--space-4) 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.google-auth-registration .google-auth-divider {
+  grid-column: 1 / -1;
+}
+
+.google-auth-tailor-choice {
+  border-color: var(--color-terracotta);
 }

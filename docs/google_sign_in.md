@@ -1,31 +1,9 @@
-# Configuration de la connexion Google
+# Connexion Google et profil tailleur
 
-La connexion Google est une option, en plus de la connexion et de l'inscription par e-mail/mot de passe.
+Sur `register.php`, deux choix Google explicites sont proposés : « Continuer comme client » ou « Continuer comme tailleur ». Un choix tailleur explicite peut convertir un profil client existant en profil tailleur ; une connexion Google standard ne modifie jamais le rôle existant.
 
-## Firebase Console
+Après connexion/inscription comme tailleur, le profil est créé ou marqué comme incomplet et l'utilisateur arrive sur `tailor_onboarding.php`. Il peut enregistrer son nom affiché, téléphone camerounais, localisation et description, ou choisir de continuer à naviguer et compléter plus tard. Le lien de profil reste disponible dans le menu du compte.
 
-1. Dans **Authentication > Sign-in method**, activer **Google** (et conserver Email/Password activé).
-2. Dans **Authentication > Settings > Authorized domains**, vérifier que `tailor.arited.org` est présent. Ajouter aussi `localhost` pour le développement local si nécessaire.
-3. Vérifier que l'application Web Firebase correspond au projet `tailor-ddff7` et que sa configuration publique correspond à `public/assets/js/google-auth.js`.
+Les pages protégées qui appellent `requireRole('tailleur')` renvoient un profil incomplet au formulaire avec un retour vers la page demandée. Les autres pages du site restent accessibles. Les profils tailleurs historiques sans indicateur `profile_complete` ne sont pas bloqués.
 
-La configuration Web Firebase, y compris `apiKey`, est destinée à être publiée dans le navigateur. Elle n'est pas une clé privée. Ne jamais publier `cle-firebase.json`, les mots de passe ni les clés privées.
-
-## Comportement des comptes
-
-- Un compte Google sans fiche `users/{uid}` crée un profil minimal Firestore et une session PHP.
-- Dans l'inscription, la case « Je suis un tailleur » choisit le type initial (`tailleur` ou `client`). Elle n'affecte pas les comptes déjà existants.
-- Une connexion ultérieure conserve toujours le profil et le rôle déjà enregistrés dans Firestore.
-- La connexion classique email/mot de passe reste inchangée et disponible.
-- Le navigateur transmet un Firebase ID token ; `public/google_auth.php` le vérifie côté serveur avec Firebase Admin avant de créer la session.
-
-## Déploiement et vérification
-
-Après le pull de la branche `feature/google-sign-in`, vérifier que PHP 8.1+ et Composer sont déjà installés et que les dépendances présentes sont à jour (aucune nouvelle dépendance Composer n'est ajoutée). Puis tester sur `https://tailor.arited.org` :
-
-1. Ouvrir la fenêtre de connexion et vérifier le bouton **Continue with Google**.
-2. Tester un compte Google jamais utilisé : l'utilisateur doit être connecté avec un profil minimal.
-3. Tester une inscription depuis `register.php` en cochant « Je suis un tailleur » : le profil créé doit avoir `type=tailleur`.
-4. Se déconnecter et vérifier que la connexion email/mot de passe existante fonctionne encore.
-5. Vérifier qu'un compte déjà présent ne voit pas son rôle remplacé par le rôle envoyé par le navigateur.
-
-Google OAuth nécessite que le domaine soit autorisé dans Firebase. Le flux ne peut pas être validé complètement avec les seuls émulateurs locaux ; effectuer le premier test sur un environnement réel autorisé avant de considérer la fonctionnalité prête pour la production.
+À tester : Google nouveau client, Google nouveau tailleur, compte client Google existant explicitement converti depuis `register.php`, conservation du rôle lors d'une connexion ordinaire, complétion différée, refus d'accès aux outils tailleur avant complétion, accès après complétion et connexion e-mail/mot de passe.

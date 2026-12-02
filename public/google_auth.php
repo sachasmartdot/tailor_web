@@ -9,16 +9,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit('Method not allowed');
 }
 
-$redirect = (string) ($_POST['redirect'] ?? 'index.php');
-if (
-    $redirect === ''
-    || preg_match('/[\r\n\\\\]/', $redirect)
-    || str_starts_with($redirect, '//')
-    || parse_url($redirect, PHP_URL_SCHEME) !== null
-    || parse_url($redirect, PHP_URL_HOST) !== null
-) {
-    $redirect = 'index.php';
-}
+$redirect = safeLocalRedirect((string) ($_POST['redirect'] ?? 'index.php'));
 
 try {
     if (!csrfValid()) {
@@ -30,25 +21,26 @@ try {
         throw new RuntimeException('Google sign-in could not be verified. Please try again.');
     }
 
-    // Verify the Firebase ID token with the Admin SDK; never trust browser profile fields.
+    // Verify the Firebase ID token server-side; never trust browser profile fields.
     $verifiedToken = $firebaseAuth->verifyIdToken($idToken);
     $claims = $verifiedToken->claims();
     $uid = (string) $claims->get('sub');
     $email = (string) $claims->get('email', '');
     $displayName = trim((string) $claims->get('name', ''));
-
     if ($uid === '' || $email === '') {
         throw new RuntimeException('Google did not provide a usable account.');
     }
 
+    $roleFlow = (string) ($_POST['role_flow'] ?? 'login');
     $requestedRole = (string) ($_POST['role'] ?? 'client');
-    $requestedRole = in_array($requestedRole, ['client', 'tailleur'], true) ? $requestedRole : 'client';
+    $isRegistrationChoice = $roleFlow === 'registration';
+    $requestedRole = $isRegistrationChoice && $requestedRole === 'tailleur' ? 'tailleur' : 'client';
 
     $userRef = $firebaseDb->collection('users')->document($uid);
     $profileSnapshot = $userRef->snapshot();
     if (!$profileSnapshot->exists()) {
         $pseudo = $displayName !== '' ? $displayName : (string) strstr($email, '@', true);
-        $userRef->set([
+        $profile = [
             'uid' => $uid,
             'pseudo' => $pseudo,
             'localisation' => '',
@@ -58,18 +50,25 @@ try {
             'type' => $requestedRole,
             'photo_profil' => '',
             'photo_couverture' => '',
-            'profile_complete' => false,
+            'profile_complete' => $requestedRole !== 'tailleur',
             'auth_provider' => 'google.com',
             'created_at' => new DateTime(),
-        ], ['merge' => true]);
-        $profile = [
-            'pseudo' => $pseudo,
-            'type' => $requestedRole,
-            'telephone' => '',
         ];
+        $userRef->set($profile, ['merge' => true]);
     } else {
-        // Existing account roles and profile data always take precedence over a submitted role.
         $profile = $profileSnapshot->data();
+        // A deliberate "Continue as a tailor" choice during registration upgrades a client.
+        // Normal sign-ins never change an existing role. Tailor completion remains pending.
+        if ($isRegistrationChoice && $requestedRole === 'tailleur' && ($profile['type'] ?? 'client') !== 'tailleur') {
+            $profile['type'] = 'tailleur';
+            $profile['profile_complete'] = false;
+            $profile['tailor_profile_started_at'] = new DateTime();
+            $userRef->set([
+                'type' => 'tailleur',
+                'profile_complete' => false,
+                'tailor_profile_started_at' => $profile['tailor_profile_started_at'],
+            ], ['merge' => true]);
+        }
     }
 
     session_regenerate_id(true);
@@ -78,12 +77,17 @@ try {
         'email' => (string) ($profile['email'] ?? $email),
         'pseudo' => (string) ($profile['pseudo'] ?? $displayName),
         'type' => (string) ($profile['type'] ?? 'client'),
+        'profile_complete' => (bool) ($profile['profile_complete'] ?? true),
     ];
+
+    if ($_SESSION['user']['type'] === 'tailleur' && !$_SESSION['user']['profile_complete']) {
+        header('Location: tailor_onboarding.php?return=' . rawurlencode($redirect));
+        exit;
+    }
 
     header('Location: ' . $redirect);
     exit;
 } catch (\Throwable $e) {
-    // Keep details and tokens out of the response/session logs.
     $_SESSION['login_error'] = 'Google sign-in failed. Please try again or use email and password.';
     header('Location: ' . $redirect);
     exit;
